@@ -1,0 +1,9 @@
+sentence-transformers
+faiss-cpu
+rank-bm25
+numpy
+pandas
+tqdm
+pymupdf
+streamlit
+scikit-learn
