@@ -170,6 +170,9 @@ pip install -r requirements.txt
 
 ### 3. Run Inference (For Evaluation)
 
+> **Note:** The first run may take ~30 seconds as embedding model weights are loaded.  
+> Subsequent runs are faster(<0.1 seconds latency).
+
 ```bash
 python inference.py --input data/public_test_set.json --output data/results.json
 

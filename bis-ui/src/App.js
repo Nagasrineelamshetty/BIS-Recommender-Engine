@@ -8,15 +8,15 @@ function App() {
 
   const sampleQueries = [
     {
-      short: "Small enterprise OPC...",
+      short: "We are a small enterprise manufacturing...",
       full: "We are a small enterprise manufacturing 33 Grade Ordinary Portland Cement. Which BIS standard covers the chemical and physical requirements for our product?"
     },
     {
-      short: "White cement requirements...",
-      full: "Our company manufactures White Portland cement for architectural and decorative purposes. Which standard governs its physical and chemical requirements?"
+      short: "We are settig up a plant...",
+      full: "We are setting up a plant to produce Portland pozzolana cement that is calcined clay based. What is the applicable standard?"
     },
     {
-      short: "Masonry cement usage...",
+      short: "Which standard applies to masonry cement...",
       full: "Which standard applies to masonry cement used for general purposes where mortars for masonry are required, but not intended for structural concrete?"
     }
   ];
@@ -125,7 +125,7 @@ function App() {
             
             {/* DROPDOWN */}
             <div style={{ flex: 1 }}>
-              <p style={{ marginBottom: "6px" }}>Examples</p>
+              <p style={{ marginBottom: "6px" }}>Sample queries</p>
               <select
                 onChange={(e) => {
                   const selected = sampleQueries.find(
@@ -142,7 +142,7 @@ function App() {
                   color: "#0f172a"
                 }}
               >
-                <option value="">Select example</option>
+                <option value="">Select a sample query</option>
                 {sampleQueries.map((q, i) => (
                   <option key={i} value={q.full}>
                     {q.short}
@@ -153,7 +153,7 @@ function App() {
 
             {/* SLIDER */}
             <div style={{ flex: 1 }}>
-              <p style={{ marginBottom: "6px" }}>Results: {topK}</p>
+              <p style={{ marginBottom: "6px" }}>Number Of Standards: {topK}</p>
               <input
                 type="range"
                 min="1"
@@ -165,15 +165,33 @@ function App() {
             </div>
           </div>
         </div>
-
         {/* RESULTS */}
         <div style={{ marginTop: "30px" }}>
+
+          {/* Show heading only if results exist */}
           {results.length > 0 && (
             <h2 style={{ marginBottom: "15px" }}>
               Recommended Standards
             </h2>
           )}
 
+          {/* Show "no results" message */}
+          {hasSearched && results.length === 0 && (
+            <div
+              style={{
+                border: "1px solid #e2e8f0",
+                borderRadius: "14px",
+                padding: "18px",
+                background: "#ffffff",
+                textAlign: "center",
+                color: "#64748b"
+              }}
+            >
+              No relevant standards available for this query.
+            </div>
+          )}
+
+          {/* Existing results rendering */}
           {results.map((r, i) => (
             <div
               key={i}
@@ -230,7 +248,7 @@ function App() {
                     borderTop: "1px solid #e2e8f0"
                   }}
                 >
-                  <b>Rationale</b>
+                  <b>Why this Standard?</b>
                   <p style={{ marginTop: "6px", lineHeight: "1.5" }}>
                     {r.rationale}
                   </p>
