@@ -1,9 +1,8 @@
 
----
 
-# 🏗️ BIS Standards Retrieval System
+# 🏗️ BIS Standards Retrieval Engine
 
-> A fast, accurate, and fully **offline hybrid Retrieval-Augmented system** that recommends relevant BIS standards from natural language queries with **zero hallucination and deterministic reasoning**.
+> A fast, accurate, and fully **offline hybrid Retrieval-Augmented system** that recommends relevant BIS standards for a given product description.
 
 
 ---
@@ -14,13 +13,14 @@ This system solves the problem of **identifying the correct BIS standard from a 
 
 Given a query like:
 
-> *“We manufacture 33 grade Ordinary Portland Cement”*
+> *“We are setting up a plant to produce Portland pozzolana cement that is calcined clay based. What is the applicable standard?”*
 
 The system:
 
 * Retrieves the most relevant BIS standards
-* Generates **clean, human-readable explanations**
-* Uses **only official BIS data (no external knowledge)**
+* Gives a Verdict for each standard
+* Generates clean rationale for the most relevant standard
+
 
 ---
 
@@ -37,6 +37,59 @@ The system:
 
 
 ---
+
+## 📁 Project Structure
+
+```
+
+bis-rag/
+│
+├── app.py                     # FastAPI backend entry point
+├── inference.py              # Runs retrieval + generates results
+├── eval_script.py            # Evaluation script
+├── build_dataset.py          # Dataset preprocessing (if used)
+├── requirements.txt          # Python dependencies
+├── run_eval.py               # Optional evaluation runner
+├── PRESENTATION.pdf          # Project presentation
+│
+├── data/                     # Data files
+│   ├── dataset.pdf
+│   ├── processed.json
+│   ├── public_test_set.json
+│   └── results.json
+│
+├── src/                      # Core backend logic
+│   ├── chunking.py
+│   ├── data_loader.py
+│   ├── embeddings.py
+│   ├── reranker.py
+│   └── retriever.py
+│
+├── bis-ui/                   # React frontend
+│   ├── node_modules/
+│   ├── public/
+│   ├── src/
+│   │   ├── App.js
+│   │   ├── App.test.js
+│   │   ├── index.js
+│   │   ├── index.css
+│   │   ├── reportWebVitals.js
+│   │   └── setupTests.js
+│   ├── package.json
+│   ├── package-lock.json
+│   └── .gitignore
+│
+├── venv/                     # Virtual environment (ignored)
+├── **pycache**/              # Python cache (ignored)
+├── .gitignore                # Root gitignore
+└── README.md                 # Project documentation
+
+```
+
+
+
+---
+
 
 ## 🚀 4-Stage Pipeline
 
@@ -91,115 +144,72 @@ Generates the top 5 most relevant BIS standards for a given product query, along
 
 ---
 
-## 🔥 Major Optimizations
+## ⚡ How to Run
 
-### 🧩 1. Column-Aware PDF Extraction
+### 1. Create & Activate Virtual Environment
 
-* Uses **PyMuPDF (fitz)** for structured extraction
-* Separates **left and right columns explicitly**
-* Ensures:
+```bash
+python -m venv venv
 
-  * Clean scope detection
-  * Eliminates right-column noise
-* Major improvement over flat text parsing
+# Windows
+venv\Scripts\activate
 
----
-
-### 🧠 2. Intelligent Scope Extraction
-
-* Extracts **first meaningful sentence from Scope section**
-* Uses:
-
-  * Controlled window (~200 chars)
-  * Sentence boundary detection
-* Handles:
-
-  * multi-column disorder
-  * numbering (`1.1`, `2.3`)
-  * noisy clauses
+# Mac/Linux
+source venv/bin/activate
+````
 
 ---
 
-### 🧾 3. Offline Rationale Generation (No LLM)
+### 2. Install Dependencies
 
-Instead of using external APIs:
-
-* Uses **official BIS scope text**
-* Applies UI-level formatting and grammar correction
-
-Example:
-
-```text
-"It covers the manufacture and chemical and physical requirements of white Portland cement."
-```
-
-✔ Deterministic
-✔ Fast
-✔ No hallucination
-
----
-
-### 🎯 4. Hybrid Retrieval System
-
-* **FAISS (Dense embeddings)** → semantic similarity
-* **BM25 (Sparse retrieval)** → keyword precision
-
-👉 Combined scoring ensures high accuracy
-
----
-
-### ⚙️ 5. Custom Reranker
-
-Improves ranking using:
-
-* Keyword overlap
-* Phrase matching
-* Domain consistency
-
----
-
-### 🎯 6. Threshold Filtering
-
-* Removes irrelevant results
-* Prevents random matches
-* Ensures clean output
-
----
-
-
-### 🎨 8. Clean UI Design
-
-* Card-based layout
-* Highlighted **Best Match**
-* Explanation shown only for top result
-* Minimal, readable interface
-
----
-
-### ✨ 9. Grammar-Aware Explanation Formatting
-
-* Converts raw scope into readable sentences
-* Fixes:
-
-  * lowercase starts
-  * missing subjects
-* Ensures:
-
-```text
-"It covers..." instead of "manufacture..."
+```bash
+pip install -r requirements.txt
 ```
 
 ---
 
-## 📊 Performance
+### 3. Run Inference (For Evaluation)
 
-| Metric      | Achieved     |
-| ----------- | ------------ |
-| Hit Rate @3 | **100%**     |
-| MRR @5      | **1.00+**    |
-| Avg Latency | **~0.1 sec** |
+```bash
+python inference.py --input data/public_test_set.json --output data/results.json
+
+python eval_script.py --results data/results.json
+```
 
 ---
+
+### 4. Run Backend (FastAPI) - Optional
+
+```bash
+uvicorn app:app --reload
+```
+
+### 5. Run Frontend (React) - Optional
+
+```bash
+cd bis-ui
+npm install
+npm start
+```
+
+
+## 📦 Output Format
+
+```json
+{
+  "id": "PUB-01",
+  "retrieved_standards": [
+    "IS 269: 1989",
+    "IS 8112: 1989"
+  ],
+  "latency_seconds": 0.03
+}
+```
+
+
+---
+
+
 
 ## 🧠 System Architecture
 
@@ -239,7 +249,7 @@ Top-K Standards
    ↓
 Scope Extraction (processed dataset)
    ↓
-Grammar Formatting (UI layer)
+Grammar Formatting
    ↓
 Final Explanation (Offline, No LLM)
 ```
@@ -247,119 +257,72 @@ Final Explanation (Offline, No LLM)
 
 ---
 
-## 📁 Project Structure
+## 🔥 Major Optimizations
 
+
+### 🧾 1. Offline Rationale Generation (No LLM)
+
+Instead of using external APIs:
+
+* Uses **official BIS scope text**
+* Applies UI-level formatting and grammar correction
+
+Example:
+
+```text
+"It covers the manufacture and chemical and physical requirements of white Portland cement."
 ```
-bis-rag-hackathon/
-│                    
-├── app.py                  # Streamlit UI (offline explanation logic)
-├── build_dataset.py        # Extract → clean → chunk → add scope
-├── inference.py            # Core retrieval pipeline
-├── run_eval.py             # Runs evaluation queries
-├── eval_script.py          # Evaluation script
-├── requirements.txt        # Dependencies
-├── README.md               # Documentation
-│
-├── data/
-│   ├── dataset.pdf         # Raw BIS standards document
-│   ├── processed.json      # Final dataset (title + content + scope)
-│   ├── public_test_set.json
-│   └── results.json
-│
-├── src/
-│   ├── retriever.py        # Hybrid retrieval logic
-│   ├── reranker.py         # Ranking optimization
-│   ├── embeddings.py       # Embedding model
-│   ├── data_loader.py      # Column-aware PDF extraction
-│   └── chunking.py         # Standard splitting + scope extraction
-│
-├── venv/                   # Virtual environment
-└── __pycache__/            # Cache files
-```
+✔ Fast
+✔ No hallucination
 
 ---
 
-## ⚡ How to Run
+### 🎯 2. Hybrid Retrieval System
 
-### 1. Install Dependencies
+* **FAISS (Dense embeddings)** → semantic similarity
+* **BM25 (Sparse retrieval)** → keyword precision
 
-```bash
-pip install -r requirements.txt
-```
-
----
-
-### 2. Run inference.py
-
-```bash
-# Process test queries and save results
-python inference.py --input data/public_test_set.json --output data/results.json
-
-# Evaluate results
-python eval_script.py --results data/results.json
-```
+👉 Combined scoring ensures high accuracy
 
 ---
 
-### 3. Launch UI(Optional)
+### ⚙️ 3. Custom Reranker
 
-```bash
-streamlit run app.py
-```
+Improves ranking using:
 
----
-
-## 📦 Output Format
-
-```json
-{
-  "id": "PUB-01",
-  "retrieved_standards": [
-    "IS 269: 1989",
-    "IS 8112: 1989"
-  ],
-  "latency_seconds": 0.03
-}
-```
+* Keyword overlap
+* Phrase matching
+* Domain consistency
 
 ---
 
-## 🛠️ Key Design Decisions
+### 🎯 4. Threshold Filtering
 
-### ❌ No LLM in Core Pipeline
-
-* Avoids hallucination
-* Improves speed
-* Ensures consistency
+* Removes irrelevant results
+* Prevents random matches
+* Ensures clean output
 
 ---
 
-### ✅ Scope-Based Explanation
 
-* Uses **actual BIS definitions**
-* More reliable than generated text
+### 🎨 5. Enhanced React UI Design
 
----
-
-### ✅ UI-Level Intelligence
-
-* Grammar correction
-* Clean formatting
-* Better readability
+* Clean light-themed UI with consistent accent colors   
+* Card-based results with verdict badges and scores  
+* Smooth interactions with auto-refresh and hover effects  
 
 ---
 
-## 🧪 Robustness
+## 📊 Performance
 
-The system handles:
-
-* ✔ Multi-column PDF noise
-* ✔ Noisy text extraction
-* ✔ Invalid queries
-* ✔ Domain mismatch
-
+| Metric      | Achieved     |
+| ----------- | ------------ |
+| Hit Rate @3 | **100%**     |
+| MRR @5      | **1.00+**    |
+| Avg Latency | **~0.03 sec** |
 
 ---
+
 
 ## 👤 Author
 

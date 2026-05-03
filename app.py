@@ -1,13 +1,42 @@
-import streamlit as st
+from fastapi import FastAPI
+from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
+
 from src.retriever import Retriever
 from src.embeddings import Embedder
+
 import re
 
-THRESHOLD = 15
-
+# ===============================
+# 🚀 INIT APP
+# ===============================
+app = FastAPI(title="BIS RAG API")
 
 # ===============================
-# 🔧 Helpers
+# 🌐 CORS (IMPORTANT for React)
+# ===============================
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # change later for production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ===============================
+# ⚙️ CONFIG
+# ===============================
+THRESHOLD = 15
+
+# ===============================
+# 📦 REQUEST MODEL
+# ===============================
+class QueryRequest(BaseModel):
+    query: str
+    top_k: int = 3
+
+# ===============================
+# 🔧 HELPERS (same logic as Streamlit)
 # ===============================
 def clean_standard_id(std):
     match = re.search(r"IS\s*\d+(?:\s*\(.*?\))?\s*:\s*\d{4}", std, re.IGNORECASE)
@@ -16,36 +45,30 @@ def clean_standard_id(std):
 
 def get_verdict(score):
     if score >= 22:
-        return "Highly Relevant", "#16a34a"  # green
+        return {"label": "Highly Relevant", "color": "#16a34a"}
     elif score >= 15:
-        return "Relevant", "#ca8a04"  # yellow
+        return {"label": "Relevant", "color": "#ca8a04"}
     else:
-        return "Less Relevant", "#dc2626"  # red
+        return {"label": "Less Relevant", "color": "#dc2626"}
+
 
 def format_scope(scope):
     if not scope:
         return ""
 
     scope = scope.strip()
-
-    # Capitalize first letter
     scope = scope[0].upper() + scope[1:]
 
-    # 🔹 Fix common awkward starts
     if scope.lower().startswith("manufacture"):
         scope = "It covers the " + scope.lower()
-
     elif scope.lower().startswith("requirements"):
         scope = "It specifies " + scope.lower()
-
-    elif scope.lower().startswith("covers"):
-        scope = "It " + scope.lower()
-
     elif not scope.lower().startswith(("it ", "this ")):
         scope = "It covers " + scope.lower()
 
     return scope
-# 🔥 Scope-based rationale 
+
+
 def generate_rationale(query, doc):
     scope = format_scope(doc.get("scope", ""))
 
@@ -57,112 +80,70 @@ def generate_rationale(query, doc):
         f"{scope[0].lower() + scope[1:]}"
     )
 
+# ===============================
+# 🧠 LOAD MODEL ON STARTUP
+# ===============================
+print("🔄 Loading retriever...")
+
+embedder = Embedder()
+retriever = Retriever(embedder)
+retriever.build_index("data/processed.json")
+
+print("✅ Retriever ready!")
 
 # ===============================
-# 🚀 UI
+# 🔍 SEARCH API
 # ===============================
-st.set_page_config(page_title="BIS Standards Search", layout="wide")
+@app.post("/search")
+def search(req: QueryRequest):
+    query = req.query.strip()
 
-st.markdown("# 🏗️ BIS Standards Retrieval System")
-st.markdown(
-    "<p style='color:gray;'>Find relevant BIS standards with intelligent reasoning</p>",
-    unsafe_allow_html=True
-)
+    if not query:
+        return {"results": []}
 
-query = st.text_input("🔍 Enter your product description")
-
-
-# ===============================
-# 🔥 Load retriever
-# ===============================
-@st.cache_resource
-def load_retriever():
-    embedder = Embedder()
-    retriever = Retriever(embedder)
-    retriever.build_index("data/processed.json")
-    return retriever
-
-
-retriever = load_retriever()
-
-
-# ===============================
-# 🔍 Search Logic
-# ===============================
-if query:
-    with st.spinner("🔎 Searching BIS standards..."):
-        retrieved_raw = retriever.search(query, top_k=5, return_docs=True)
+    try:
+        retrieved_raw = retriever.search(query, top_k=req.top_k, return_docs=True)
 
         if not retrieved_raw:
-            results = []
-        else:
-            top_score = retrieved_raw[0]["score"]
-            results = retrieved_raw if top_score >= THRESHOLD else []
+            return {"results": []}
 
-    st.markdown("---")
-    st.subheader("📄 Recommended Standards")
+        top_score = retrieved_raw[0]["score"]
 
-    if not results:
-        st.warning("No relevant BIS standards found for this query.")
-    else:
-        st.caption(f"Top {len(results)} results based on relevance")
+        # Threshold filtering
+        if top_score < THRESHOLD:
+            return {"results": []}
 
-        for i, doc in enumerate(results):
-            std_id = clean_standard_id(doc["standard_id"])
-            title = doc["title"]
-            score = doc["score"]
+        results = []
 
-            verdict, color = get_verdict(score)
+        for i, doc in enumerate(retrieved_raw):
+            result_item = {
+                "standard_id": clean_standard_id(doc["standard_id"]),
+                "title": doc["title"],
+                "score": round(doc["score"], 2),
+                "verdict": get_verdict(doc["score"]),
+            }
 
-            # 🔥 Card layout
-            st.markdown(
-                f"""
-                <div style="
-                    padding:15px;
-                    border-radius:12px;
-                    border:1px solid #2e2e2e;
-                    margin-bottom:15px;
-                    background-color:#0f172a;
-                ">
-                    <div style="font-size:20px; font-weight:600;">
-                        {std_id}
-                    </div>
-                    <div style="font-size:15px; color:#94a3b8; margin-bottom:10px;">
-                        {title}
-                    </div>
-                    <span style="
-                        background-color:{color};
-                        color:white;
-                        padding:4px 10px;
-                        border-radius:8px;
-                        font-size:12px;
-                        font-weight:600;
-                    ">
-                        {verdict}
-                    </span>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
+            # Add rationale ONLY for top result
+            if i == 0:
+                result_item["rationale"] = generate_rationale(query, doc)
 
-            # 🔥Scope-based explanation (top 2 only)
-            if i < 1:
-                rationale = generate_rationale(query, doc)
+            results.append(result_item)
 
-                st.markdown(
-                    f"""
-                    <div style="
-                        padding:12px;
-                        border-radius:10px;
-                        background-color:#020617;
-                        border:1px solid #1e293b;
-                        margin-bottom:10px;
-                    ">
-                        💡 <b>Why this standard?</b><br><br>
-                        {rationale}
-                    </div>
-                    """,
-                    unsafe_allow_html=True
-                )
+        return {
+            "query": query,
+            "count": len(results),
+            "results": results
+        }
 
-            st.markdown("---")
+    except Exception as e:
+        return {
+            "error": str(e),
+            "results": []
+        }
+
+# ===============================
+# ❤️ HEALTH CHECK
+# ===============================
+@app.get("/")
+def root():
+    return {"message": "BIS RAG API is running 🚀"}

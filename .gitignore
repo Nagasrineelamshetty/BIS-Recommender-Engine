@@ -1,3 +1,67 @@
-.env
-venv/
+# =========================
+# 🔥 Python (FastAPI)
+# =========================
 __pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+*.egg-info/
+dist/
+build/
+
+# Virtual environment
+venv/
+.env/
+.env.*
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# =========================
+# 🚀 Node / React
+# =========================
+node_modules/
+build/
+dist/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# =========================
+# 🧠 IDE / Editor
+# =========================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# =========================
+# 📊 Data / Models (IMPORTANT)
+# =========================
+data/
+*.faiss
+*.pkl
+*.bin
+
+# If your processed dataset is large
+*.jsonl
+
+# =========================
+# 🔐 Secrets
+# =========================
+*.env
+secrets.json
